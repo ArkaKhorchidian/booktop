@@ -325,6 +325,20 @@ def _cache_path(path: str, symbol: str, depth: int, start, end) -> str:
     return os.path.join(d, f"{symbol}-{hashlib.sha1(key.encode()).hexdigest()[:16]}")
 
 
+def _itch_symbols(path: str, limit: int = 8) -> list[str]:
+    """A few tickers from the file's stock directory (R messages lead the file, so this stops early)."""
+    try:
+        import fastitch
+
+        for batch in fastitch.iter_batches(path, ["R"], backend="polars", batch_rows=limit):
+            stocks = batch.get("stock_directory")
+            if stocks is not None and stocks.height:
+                return [s.strip() for s in stocks["stock"].head(limit).to_list()]
+    except Exception:  # the hint is best effort; never mask the real error
+        pass
+    return []
+
+
 def extract_itch(path: str, symbol: str, depth: int = 20, start: str | None = "09:30", end: str | None = "16:00"):
     """Build (book, trades) DataFrames for one symbol from an ITCH file, using a cache when possible."""
     try:
@@ -342,7 +356,11 @@ def extract_itch(path: str, symbol: str, depth: int = 20, start: str | None = "0
 
     book = fastitch.book(path, sym, depth=depth, every="100ms", start=start, end=end, date=False, backend="polars")
     if book.height == 0:
-        raise SymbolError(f"no order book activity for {sym} in {path}")
+        msg = f"no order book activity for {sym} in {path}"
+        known = _itch_symbols(path)
+        if known:
+            msg += f" (symbols in this file include: {', '.join(known)})"
+        raise SymbolError(msg)
     f = fastitch.read(path, ["A", "F", "U", "E", "C", "P"], symbols=sym, date=False, backend="polars")
 
     # Executions (E/C) don't say which side traded: recover the resting order's side and
