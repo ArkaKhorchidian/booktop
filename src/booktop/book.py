@@ -35,7 +35,7 @@ class Update:
 class Trade:
     price: float
     size: float
-    side: Side  # aggressor (taker) side
+    side: Side | None  # aggressor (taker) side; None when the feed can't tell
     ts: float = 0.0
 
 
@@ -187,7 +187,7 @@ class TradeStats:
             n += 1
             if t.side == "buy":
                 buy += t.size
-            else:
+            elif t.side == "sell":
                 sell += t.size
         return buy, sell, n
 

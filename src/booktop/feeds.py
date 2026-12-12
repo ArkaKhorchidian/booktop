@@ -318,7 +318,7 @@ def _cache_path(path: str, symbol: str, depth: int, start, end) -> str:
     import os
 
     st = os.stat(path)
-    key = f"v1|{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}|{symbol}|{depth}|{start}|{end}"
+    key = f"v2|{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}|{symbol}|{depth}|{start}|{end}"
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     d = os.path.join(base, "booktop")
     os.makedirs(d, exist_ok=True)
@@ -385,12 +385,17 @@ def extract_itch(path: str, symbol: str, depth: int = 20, start: str | None = "0
     e = f["order_executed"].join(orders, on="order_reference_number", how="left")
     c = f["order_executed_with_price"].join(orders.select("order_reference_number", "side"),
                                             on="order_reference_number", how="left")
+    # Non-cross trades (P) execute against hidden orders. Their Buy/Sell Indicator is always "B"
+    # (since 2014), whatever the resting order's side, so the aggressor is unknown: keep the
+    # print, with no side.
+    hidden = f["trade"].select(*window, "price", pl.col("shares").cast(pl.Float64).alias("size"),
+                               pl.lit(None, dtype=pl.Utf8).alias("aggr"))
     trades = pl.concat([
         e.select(*window, "price", pl.col("executed_shares").cast(pl.Float64).alias("size"), aggressor),
         c.select(*window, pl.col("execution_price").alias("price"),
                  pl.col("executed_shares").cast(pl.Float64).alias("size"), aggressor),
-        f["trade"].select(*window, "price", pl.col("shares").cast(pl.Float64).alias("size"), aggressor),
-    ]).drop_nulls().sort("ns")
+    ]).drop_nulls()
+    trades = pl.concat([trades, hidden.drop_nulls(["ns", "price", "size"])]).sort("ns")
     lo = book["timestamp"].dt.total_nanoseconds().min()
     hi = book["timestamp"].dt.total_nanoseconds().max()
     trades = trades.filter(pl.col("ns").is_between(lo, hi))
