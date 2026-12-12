@@ -188,7 +188,7 @@ def test_itch_extraction(tmp_path, monkeypatch):
     trades = [e for _, e in events if isinstance(e, Trade)]
     assert snaps and trades and first <= last
     assert all(s.bids[0][0] < s.asks[0][0] for s in snaps if s.bids and s.asks)
-    assert {t.side for t in trades} <= {"buy", "sell"}
+    assert {t.side for t in trades} <= {"buy", "sell", None}
     # second call hits the cache and returns the same events
     again, _, _ = load_itch(str(p), "AAPL", depth=5)
     assert len(again) == len(events)
@@ -211,6 +211,31 @@ def test_cli_itch_unknown_symbol_exits_cleanly(tmp_path, monkeypatch, capsys):
     err = capsys.readouterr().err
     assert "Traceback" not in err
     assert "ZZZZ" in err and "AAPL" in err and "MSFT" in err
+
+
+def test_itch_noncross_trade_side_is_not_taken_from_indicator(tmp_path, monkeypatch):
+    # ITCH 5.0 'P' (non-cross trade): the Buy/Sell Indicator is always "B" (since 2014),
+    # whatever the side of the hidden resting order, so it says nothing about the aggressor.
+    pytest.importorskip("fastitch")
+    pytest.importorskip("polars")
+    from fastitch.synthetic import encode, frame, generate
+
+    from booktop.feeds import load_itch
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    p_msg = encode("P", stock_locate=1, timestamp=(9 * 3600 + 31 * 60) * 10**9, order_reference_number=0,
+                   side="B", shares=777, stock="AAPL", price=1_000_000, match_number=999_999)
+    p = tmp_path / "s.itch"
+    p.write_bytes(generate(20_000, symbols=["AAPL"], seed=5) + frame([p_msg]))
+    events, _, _ = load_itch(str(p), "AAPL", depth=5)
+    hidden = [e for _, e in events if isinstance(e, Trade) and e.size == 777]
+    assert len(hidden) == 1
+    assert hidden[0].side is None  # aggressor unknown: neither buy nor sell
+
+    stats = TradeStats()
+    stats.add(hidden[0], now=0)
+    stats.add(Trade(10.0, 5.0, "sell"), now=0)
+    assert stats.flow(0) == (0.0, 5.0, 2)  # counted as a trade, not as selling
 
 
 # ---------------------------------------------------------------------------

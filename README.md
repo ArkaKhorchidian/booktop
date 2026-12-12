@@ -65,7 +65,8 @@ Download a day from <https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/> (a few GB). The
 indexes the symbol with [fastitch](https://github.com/ArkaKhorchidian/fastitch) and caches it,
 so after that, replays start in seconds. Executions are attributed to the aggressor by tracing
 each resting order back through its replaces, so the tape colors and the flow gauge reflect
-who actually crossed the spread.
+who actually crossed the spread. Executions against hidden orders (ITCH `P` messages) carry no
+usable side, so they appear on the tape in gray and stay out of the flow gauge.
 
 ## Correctness
 

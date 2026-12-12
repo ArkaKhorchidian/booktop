@@ -146,9 +146,9 @@ def tape(book: OrderBook, stats: TradeStats, width: int, height: int, now: float
     pw = max(len(fmt_price(t.price, book.decimals)) for _, t in rows)
     sw = max(len(fmt_size(t.size, sdec)) for _, t in rows)
     for wall, t in rows:
-        color = BID if t.side == "buy" else ASK
+        color = BID if t.side == "buy" else ASK if t.side == "sell" else DIM
         is_big = t.size >= big
-        mark = "◆" if is_big else ("▲" if t.side == "buy" else "▼")
+        mark = "◆" if is_big else {"buy": "▲", "sell": "▼"}.get(t.side, "·")
         line = Text(f" {_clock(t.ts)}  ", style=DIM)
         line.append(f"{fmt_price(t.price, book.decimals):>{pw}}", style=f"bold {color}" if is_big else color)
         line.append(f"  {fmt_size(t.size, sdec):>{sw}} ", style="bold" if is_big else "")
