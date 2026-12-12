@@ -134,7 +134,10 @@ class OrderBook:
         buckets: dict[float, float] = {}
         for p, s in book.items():
             # bids round down, asks round up, so a bucket never crosses the spread
-            k = math.floor(p / group) if side == "bid" else math.ceil(p / group)
+            q = p / group
+            if abs(q - round(q)) < 1e-9 * max(1.0, abs(q)):
+                q = round(q)  # an exact multiple, off by float error (3000.1 / 0.1 = 30000.99...)
+            k = math.floor(q) if side == "bid" else math.ceil(q)
             key = round(k * group, 10)
             buckets[key] = buckets.get(key, 0.0) + s
         prices = sorted(buckets, reverse=(side == "bid"))[:depth]

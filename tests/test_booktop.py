@@ -52,6 +52,16 @@ def test_imbalance_and_grouping():
     assert b.levels("ask", 5, group=1.0) == [(101.0, 4.0), (102.0, 4.0)]
 
 
+@pytest.mark.parametrize("price,group", [(3000.1, 0.1), (0.3, 0.0001), (0.344, 0.001), (0.47, 0.01)])
+def test_grouping_keeps_exact_multiples_in_their_own_bucket(price, group):
+    # e.g. 3000.1 / 0.1 == 30000.999999999996 in floating point; it must not fall into 3000.0
+    b = OrderBook()
+    b.apply(Update("bid", price, 1.0), now=0)
+    b.apply(Update("ask", price, 2.0), now=0)
+    assert b.levels("bid", 1, group) == [(price, 1.0)]
+    assert b.levels("ask", 1, group) == [(price, 2.0)]
+
+
 def test_flash_only_for_size_changes():
     b = make_book()
     b.apply(Update("bid", 99.5, 5.0), now=10.0)
