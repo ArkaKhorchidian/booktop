@@ -276,3 +276,15 @@ def test_app_runs_and_responds_to_keys():
             assert app.control.speed == 20.0
             await pilot.press("q")
     asyncio.run(run())
+
+
+def test_cli_itch_missing_file_exits_cleanly(tmp_path, capsys):
+    from booktop.cli import main
+
+    missing = tmp_path / "nope.itch"
+    with pytest.raises(SystemExit) as exc:
+        main(["--itch", str(missing), "AAPL"])
+    assert exc.value.code not in (0, None)
+    err = capsys.readouterr().err
+    assert "Traceback" not in err
+    assert str(missing) in err

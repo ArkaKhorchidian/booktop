@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from . import __version__
@@ -40,11 +41,15 @@ def main(argv=None) -> None:
     elif a.itch:
         if not a.symbol:
             p.error("--itch needs a ticker, e.g. booktop --itch FILE AAPL")
+        if not os.path.isfile(a.itch):
+            p.exit(1, f"booktop: error: no such file: {a.itch}\n")
         print(f"Indexing {a.symbol.upper()} in {a.itch} with fastitch…", file=sys.stderr)
         try:
             events, _, _ = load_itch(a.itch, a.symbol, start=a.start)
         except SymbolError as e:
             p.exit(1, f"booktop: error: {e}\n")
+        except OSError as e:
+            p.exit(1, f"booktop: error: can't read {a.itch}: {e.strerror or e}\n")
         control = Control(speed=a.speed)
         app = BooktopApp(lambda: replay(events, control=control), a.symbol.upper(), "NASDAQ replay", control=control,
                          exit_after=a.exit_after)
