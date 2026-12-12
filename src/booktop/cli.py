@@ -5,7 +5,7 @@ import argparse
 import sys
 
 from . import __version__
-from .feeds import EXCHANGES, coinbase_symbol, demo, kraken_symbol, live, load_itch, replay
+from .feeds import EXCHANGES, SymbolError, coinbase_symbol, demo, kraken_symbol, live, load_itch, replay
 
 EXAMPLES = """examples:
   booktop                          BTC-USD live from Coinbase
@@ -41,7 +41,10 @@ def main(argv=None) -> None:
         if not a.symbol:
             p.error("--itch needs a ticker, e.g. booktop --itch FILE AAPL")
         print(f"Indexing {a.symbol.upper()} in {a.itch} with fastitch…", file=sys.stderr)
-        events, _, _ = load_itch(a.itch, a.symbol, start=a.start)
+        try:
+            events, _, _ = load_itch(a.itch, a.symbol, start=a.start)
+        except SymbolError as e:
+            p.exit(1, f"booktop: error: {e}\n")
         control = Control(speed=a.speed)
         app = BooktopApp(lambda: replay(events, control=control), a.symbol.upper(), "NASDAQ replay", control=control,
                          exit_after=a.exit_after)

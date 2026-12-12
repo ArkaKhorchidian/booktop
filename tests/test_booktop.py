@@ -195,6 +195,24 @@ def test_itch_extraction(tmp_path, monkeypatch):
     assert list((tmp_path / "cache" / "booktop").iterdir())
 
 
+def test_cli_itch_unknown_symbol_exits_cleanly(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("fastitch")
+    pytest.importorskip("polars")
+    from fastitch.synthetic import generate
+
+    from booktop.cli import main
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    p = tmp_path / "s.itch"
+    p.write_bytes(generate(5_000, symbols=["AAPL", "MSFT"], seed=5))
+    with pytest.raises(SystemExit) as exc:
+        main(["--itch", str(p), "ZZZZ"])
+    assert exc.value.code not in (0, None)
+    err = capsys.readouterr().err
+    assert "Traceback" not in err
+    assert "ZZZZ" in err and "AAPL" in err and "MSFT" in err
+
+
 # ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
